@@ -1,0 +1,45 @@
+﻿@model ProductManagementSystem.Models.Invoice
+
+<h2>Invoice #@Model.InvoiceNo</h2>
+
+<p><strong>Customer:</strong> @Model.CustomerName</p>
+<p><strong>Date:</strong> @(Model.InvoiceDate.GetValueOrDefault().ToString("dd-MM-yyyy HH:mm"))</p>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>Qty</th>
+            <th>Unit Price</th>
+            <th>Amount</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.InvoiceItems)
+        {
+            <tr>
+                <td>@item.Product?.Name</td>
+                <td>@item.Quantity</td>
+                <td>@(item.UnitPrice.GetValueOrDefault().ToString("F2"))</td>
+                <td>@(item.Amount.GetValueOrDefault().ToString("F2"))</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<table class="table w-50 ms-auto">
+    <tr>
+        <td class="text-end"><strong>Sub Total</strong></td>
+        <td>@(Model.SubTotal.GetValueOrDefault().ToString("F2"))</td>
+    </tr>
+    <tr>
+        <td class="text-end"><strong>GST (18%)</strong></td>
+        <td>@(Model.GST.ToString("F2"))</td>
+    </tr>
+    <tr>
+        <td class="text-end"><strong>Grand Total</strong></td>
+        <td>@(Model.GrandTotal.GetValueOrDefault().ToString("F2"))</td>
+    </tr>
+</table>
+
+<a asp-action="Index" class="btn btn-secondary">Back to List</a>

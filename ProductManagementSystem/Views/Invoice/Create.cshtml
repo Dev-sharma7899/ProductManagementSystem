@@ -1,0 +1,196 @@
+﻿@model ProductManagementSystem.ViewModels.InvoiceVM
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger">
+        <ul class="mb-0">
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+            {
+                <li>@error.ErrorMessage</li>
+            }
+        </ul>
+    </div>
+}
+
+<form asp-action="Create" method="post">
+
+    <div class="mb-3">
+        <label>Customer Name</label>
+        <input asp-for="CustomerName" class="form-control" />
+    </div>
+
+    <table class="table table-bordered" id="tblItems">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Total</th>
+                <th></th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <td>
+                    <select name="Items[0].ProductId" class="form-control Product">
+                        <option value="">-- Select --</option>
+                        @foreach (var p in Model.Products)
+                        {
+                            <option value="@p.Value">@p.Text</option>
+                        }
+                    </select>
+                </td>
+                <td>
+                    <input type="number" min="1" name="Items[0].Quantity" class="form-control Qty" />
+                </td>
+                <td>
+                    <input type="number" name="Items[0].UnitPrice" class="form-control Price" readonly />
+                </td>
+                <td>
+                    <input type="number" name="Items[0].Amount" class="form-control Total" readonly />
+                </td>
+                <td>
+                    <button type="button" class="btn btn-danger removeRow">-</button>
+                </td>
+            </tr>
+        </tbody>
+
+        <tfoot>
+            <tr>
+                <td colspan="3" class="text-end"><strong>Sub Total</strong></td>
+                <td><input type="text" id="subTotal" class="form-control" readonly /></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end"><strong>GST (18%)</strong></td>
+                <td><input type="text" id="gstAmount" class="form-control" readonly /></td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end"><strong>Grand Total</strong></td>
+                <td><input type="text" id="grandTotal" class="form-control" readonly /></td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <button type="button" id="addRow" class="btn btn-success">+ Add Item</button>
+    <input type="submit" class="btn btn-primary" value="Save Invoice" />
+</form>
+
+
+
+@section Scripts {
+
+<script>
+    $(document).ready(function () {
+
+        function rowIndex() {
+            return $("#tblItems tbody tr").length;
+        }
+
+        function calcRow(row) {
+            var qty = parseFloat(row.find(".Qty").val()) || 0;
+            var price = parseFloat(row.find(".Price").val()) || 0;
+            row.find(".Total").val((qty * price).toFixed(2));
+            calcGrandTotal();
+        }
+
+        function calcGrandTotal() {
+            var subTotal = 0;
+            $(".Total").each(function () {
+                subTotal += parseFloat($(this).val()) || 0;
+            });
+            var gst = subTotal * 0.18;
+            var grandTotal = subTotal + gst;
+
+            $("#subTotal").val(subTotal.toFixed(2));
+            $("#gstAmount").val(gst.toFixed(2));
+            $("#grandTotal").val(grandTotal.toFixed(2));
+        }
+
+        // Product changed -> fetch price + stock
+        $(document).on("change", ".Product", function () {
+            var row = $(this).closest("tr");
+            var productId = $(this).val();
+
+            if (!productId) {
+                row.find(".Price, .Qty, .Total").val("");
+                calcGrandTotal();
+                return;
+            }
+
+            $.get('/Invoice/GetPrice', { id: productId }, function (data) {
+                row.find(".Price").val(data.price);
+                row.data("stock", data.stock); // store available stock on the row
+                calcRow(row);
+            });
+        });
+
+        // Qty changed -> validate against stock, then recalc
+        $(document).on("keyup change", ".Qty", function () {
+            var row = $(this).closest("tr");
+            var qty = parseFloat(row.find(".Qty").val()) || 0;
+            var stock = row.data("stock");
+
+            if (stock !== undefined && qty > stock) {
+                alert("Only " + stock + " unit(s) available in stock.");
+                row.find(".Qty").val(stock);
+            }
+
+            calcRow(row);
+        });
+
+        // Add new row
+        $("#addRow").click(function () {
+            var newIndex = rowIndex();
+            var newRow = $("#tblItems tbody tr:first").clone();
+
+            newRow.find("input").val("");
+            newRow.find("select").prop("selectedIndex", 0);
+            newRow.removeData("stock");
+
+            newRow.find(".Product").attr("name", "Items[" + newIndex + "].ProductId");
+            newRow.find(".Qty").attr("name", "Items[" + newIndex + "].Quantity");
+            newRow.find(".Price").attr("name", "Items[" + newIndex + "].UnitPrice");
+            newRow.find(".Total").attr("name", "Items[" + newIndex + "].Amount");
+
+            $("#tblItems tbody").append(newRow);
+        });
+
+        // Remove row
+        $(document).on("click", ".removeRow", function () {
+            if ($("#tblItems tbody tr").length > 1) {
+                $(this).closest("tr").remove();
+                reindexRows();
+                calcGrandTotal();
+            } else {
+                alert("At least one item is required.");
+            }
+        });
+
+        // Renumber name="Items[i]..." after a row is removed, so indices stay contiguous
+        function reindexRows() {
+            $("#tblItems tbody tr").each(function (i) {
+                $(this).find(".Product").attr("name", "Items[" + i + "].ProductId");
+                $(this).find(".Qty").attr("name", "Items[" + i + "].Quantity");
+                $(this).find(".Price").attr("name", "Items[" + i + "].UnitPrice");
+                $(this).find(".Total").attr("name", "Items[" + i + "].Amount");
+            });
+        }
+
+
+                $("form").on("submit", function () {
+            $(this).find("input[type=submit]").prop("disabled", true).val("Saving...");
+        });
+
+    });
+</script>
+
+        }

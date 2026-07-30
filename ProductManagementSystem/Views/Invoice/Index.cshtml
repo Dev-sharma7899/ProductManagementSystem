@@ -1,0 +1,35 @@
+﻿@model List<ProductManagementSystem.Models.Invoice>
+
+<h2>Invoices</h2>
+
+<a asp-action="Create" class="btn btn-primary mb-3">+ New Invoice</a>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Invoice No</th>
+            <th>Customer</th>
+            <th>Date</th>
+            <th>Sub Total</th>
+            <th>GST</th>
+            <th>Grand Total</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var inv in Model)
+        {
+            <tr>
+                <td>@inv.InvoiceNo</td>
+                <td>@inv.CustomerName</td>
+                <td>@inv.InvoiceDate.GetValueOrDefault().ToString("dd-MM-yyyy HH:mm")</td>
+                <td>@inv.SubTotal.GetValueOrDefault().ToString("F2")</td>
+                <td>@inv.GST.ToString("F2")</td>
+                <td>@inv.GrandTotal.GetValueOrDefault().ToString("F2")</td>
+                <td>
+                    <a asp-action="Details" asp-route-id="@inv.InvoiceId" class="btn btn-sm btn-info">View</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
